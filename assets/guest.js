@@ -191,23 +191,23 @@
     var notice = document.getElementById('notice');
     if (!el) return;
     if (!token) {
-      el.innerHTML = '<span class="dot"></span>تصفّح المنيو';
-      notice.innerHTML = icon(I.info, 18, 2) + '<span>امسح الكود اللي على طاولتك حتى تكدر تطلب وتنادي الويتر.</span>';
+      setHTML(el, '<span class="dot"></span>تصفّح المنيو');
+      setHTML(notice, icon(I.info, 18, 2) + '<span>امسح الكود اللي على طاولتك حتى تكدر تطلب وتنادي الويتر.</span>');
       notice.classList.remove('hidden');
       return;
     }
     var st = S.state;
-    if (!st) { el.innerHTML = '<span class="dot"></span>…'; return; }
+    if (!st) { setHTML(el, '<span class="dot"></span>…'); return; }
     if (st.open) {
-      el.innerHTML = '<span class="dot on"></span>طاولة ' + st.table + ' · مفتوحة';
+      setHTML(el, '<span class="dot on"></span>طاولة ' + st.table + ' · مفتوحة');
       notice.classList.add('hidden');
     } else if (st.grace) {
-      el.innerHTML = '<span class="dot warn"></span>طاولة ' + st.table + ' · انسكر الحساب';
-      notice.innerHTML = icon(I.info, 18, 2) + '<span>انسكر الحساب. تكدرون تنادون الويتر أو تطلبون ماي لدقايق قليلة.</span>';
+      setHTML(el, '<span class="dot warn"></span>طاولة ' + st.table + ' · انسكر الحساب');
+      setHTML(notice, icon(I.info, 18, 2) + '<span>انسكر الحساب. تكدرون تنادون الويتر أو تطلبون ماي لدقايق قليلة.</span>');
       notice.classList.remove('hidden');
     } else {
-      el.innerHTML = '<span class="dot"></span>طاولة ' + st.table + ' · مسكّرة';
-      notice.innerHTML = icon(I.info, 18, 2) + '<span>الطاولة بعدها ما انفتحت. الويتر يفتحها من تكعدون، وبعدها تكدرون تطلبون وتنادون من هنا.</span>';
+      setHTML(el, '<span class="dot"></span>طاولة ' + st.table + ' · مسكّرة');
+      setHTML(notice, icon(I.info, 18, 2) + '<span>الطاولة بعدها ما انفتحت. الويتر يفتحها من تكعدون، وبعدها تكدرون تطلبون وتنادون من هنا.</span>');
       notice.classList.remove('hidden');
     }
     document.getElementById('callBtn').disabled = !(st.open || st.grace);
@@ -217,12 +217,12 @@
     var box = document.getElementById('calls');
     if (!box) return;
     var calls = (S.state && S.state.calls || []).filter(function (c) { return c.status !== 'done'; }).slice(0, 3);
-    box.innerHTML = calls.map(function (c) {
+    setHTML(box, calls.map(function (c) {
       var ack = c.status === 'ack';
       return '<div class="g-call' + (ack ? ' ack' : '') + '">' + icon(ack ? I.check : CALL_ICONS[c.kind], 18, 2) +
         '<span>' + (ack ? 'الويتر استلم: ' : 'نداء: ') + CALL_LABELS[c.kind] + '</span>' +
         '<span class="time">' + (ack ? 'جاي لطاولتك' : ago(c.created_at)) + '</span></div>';
-    }).join('');
+    }).join(''));
   }
 
   function renderBottom() {
@@ -241,16 +241,16 @@
       h += '<button class="cart-bar" data-open="cart"><span style="display:flex;align-items:center;gap:12px"><span class="cnt' + bump + '" id="cartCnt">' + icon(I.bag, 22, 2.2) + '<b>' + n + '</b></span>سلتك · ' + plural(n) + '</span>' +
         '<span style="display:flex;align-items:center;gap:6px">' + (isOpen() ? 'راجع وأرسل' : 'راجع السلة') + icon(I.arrow, 18, 2.4) + '</span></button>';
     }
-    box.innerHTML = h;
+    setHTML(box, h);
   }
 
   // ---------- sheets ----------
   function openSheet(name) { S.sheet = name; renderSheet(); }
-  function closeSheet() { S.sheet = null; document.getElementById('sheet').innerHTML = ''; }
+  function closeSheet() { S.sheet = null; setHTML(document.getElementById('sheet'), ''); }
 
   function renderSheet() {
     var host = document.getElementById('sheet');
-    if (!S.sheet) { host.innerHTML = ''; return; }
+    if (!S.sheet) { setHTML(host, ''); return; }
     var body = '';
     if (S.sheet === 'call') {
       var open = isOpen(), grace = isGrace();
@@ -295,7 +295,7 @@
           '<div style="font-size:14px">' + items + '</div><div class="steps">' + steps + '</div></div>';
       }).join('') + '<button class="btn ghost block" data-close>رجوع للمنيو</button>';
     }
-    host.innerHTML = '<div class="overlay" data-backdrop><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>' + body + '</div></div>';
+    setHTML(host, '<div class="overlay" data-backdrop><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>' + body + '</div></div>');
   }
 
   // ---------- actions ----------

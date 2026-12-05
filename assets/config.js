@@ -45,6 +45,12 @@ window.icon = function (d, size, stroke, color) {
   return '<svg width="' + (size || 20) + '" height="' + (size || 20) + '" viewBox="0 0 24 24" fill="none" stroke="' + (color || 'currentColor') + '" stroke-width="' + (stroke || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
 };
 
+// يبدّل محتوى العنصر بس إذا تغيّر، حتى ما تنقطع ضغطة الإصبع بنص التحديث
+window.setHTML = function (el, html) {
+  if (!el) return;
+  if (el.__html !== html) { el.__html = html; el.innerHTML = html; }
+};
+
 window.toast = function (msg, kind) {
   var el = document.getElementById('toast');
   if (!el) {

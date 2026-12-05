@@ -37,14 +37,14 @@ darnaAuth('kitchen', function (ctx) {
 
   function render() {
     var perm = document.getElementById('perm');
-    perm.innerHTML = ('Notification' in window && Notification.permission === 'default')
-      ? '<div class="alert-bar"><span>فعّل الصوت والإشعارات حتى تنتبه للطلبات الجديدة.</span><button class="btn small" id="enableNotif">فعّل</button></div>' : '';
+    setHTML(perm, ('Notification' in window && Notification.permission === 'default')
+      ? '<div class="alert-bar"><span>فعّل الصوت والإشعارات حتى تنتبه للطلبات الجديدة.</span><button class="btn small" id="enableNotif">فعّل</button></div>' : '');
     var cols = [
       { st: 'new', title: 'جديد', color: '#E7B14A', btn: 'ابدأ التحضير', next: 'prep', cls: '' },
       { st: 'prep', title: 'ديتحضّر', color: '#8FA6C4', btn: 'جاهز', next: 'ready', cls: 'sage' },
       { st: 'ready', title: 'جاهز', color: '#7FC08F', btn: 'استلمه الويتر', next: 'served', cls: 'ghost' }
     ];
-    document.getElementById('cols').innerHTML = cols.map(function (c) {
+    setHTML(document.getElementById('cols'), cols.map(function (c) {
       var list = S.orders.filter(function (o) { return o.status === c.st; });
       return '<section class="k-col"><header style="border-bottom-color:' + c.color + '"><h2>' + c.title + '</h2><span class="count" style="background:' + c.color + ';color:#2B1D14">' + list.length + '</span></header><div class="list">' +
         (list.length ? list.map(function (o) {
@@ -56,7 +56,7 @@ darnaAuth('kitchen', function (ctx) {
             (o.note ? '<div class="note">' + esc(o.note) + '</div>' : '') +
             '<div class="tf"><button class="btn block ' + c.cls + '" data-next="' + c.next + '" data-id="' + o.id + '"' + (c.cls === 'ghost' ? ' style="color:#2B1D14"' : '') + '>' + c.btn + '</button></div></article>';
         }).join('') : '<div class="k-empty">ماكو طلبات</div>') + '</div></section>';
-    }).join('');
+    }).join(''));
     tick();
   }
 

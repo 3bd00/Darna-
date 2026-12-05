@@ -83,55 +83,55 @@ darnaAuth('waiter', function (ctx) {
   // ---------- render ----------
   function render() {
     var sections = ['all'].concat(Array.from(new Set(S.tables.map(function (t) { return t.section; }))).sort());
-    document.getElementById('secSeg').innerHTML = sections.map(function (s) {
+    setHTML(document.getElementById('secSeg'), sections.map(function (s) {
       return '<button data-sec="' + esc(s) + '" class="' + (S.section === s ? 'on' : '') + '">' + (s === 'all' ? 'كل الأقسام' : 'قسم ' + esc(s)) + '</button>';
-    }).join('');
+    }).join(''));
 
     var perm = document.getElementById('perm');
     if ('Notification' in window && Notification.permission === 'default') {
-      perm.innerHTML = '<div class="alert-bar"><span>فعّل الإشعارات والصوت حتى توصلك النداءات على التلفون والساعة.</span><button class="btn small" id="enableNotif">فعّل</button></div>';
-    } else { perm.innerHTML = ''; }
+      setHTML(perm, '<div class="alert-bar"><span>فعّل الإشعارات والصوت حتى توصلك النداءات على التلفون والساعة.</span><button class="btn small" id="enableNotif">فعّل</button></div>');
+    } else { setHTML(perm, ''); }
 
     var calls = S.calls.filter(function (c) { return inSection(c.table_id) && (c.status === 'open' || secs(c.acked_at || c.created_at) < 600); });
     calls.sort(function (a, b) { return (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || new Date(a.created_at) - new Date(b.created_at); });
     var openCount = calls.filter(function (c) { return c.status === 'open'; }).length;
     document.getElementById('callCount').textContent = openCount;
     document.getElementById('callCount').className = 'count' + (openCount ? '' : ' calm');
-    document.getElementById('calls').innerHTML = calls.length ? '<div class="cards">' + calls.map(function (c) {
+    setHTML(document.getElementById('calls'), calls.length ? '<div class="cards">' + calls.map(function (c) {
       var acked = c.status === 'ack';
       return '<div class="card call-card rise' + (acked ? ' acked' : '') + '" data-call-card="' + c.id + '" data-ts="' + esc(c.created_at) + '">' +
         '<div class="row"><span class="tnum"><small>طاولة</small><b>' + tableNum(c.table_id) + '</b></span>' +
-        '<span class="what"><b>' + icon(CALL_ICONS[c.kind], 18, 2, c.kind === 'water' ? '#2E6E9E' : '#8A5530') + CALL_LABELS[c.kind] + '</b><span class="muted js-ago" style="font-size:12px">' + agoText(secs(c.created_at)) + '</span></span>' +
+        '<span class="what"><b>' + icon(CALL_ICONS[c.kind], 18, 2, c.kind === 'water' ? '#2E6E9E' : '#8A5530') + CALL_LABELS[c.kind] + '</b><span class="muted js-ago" style="font-size:12px"></span></span>' +
         (acked ? '<span class="muted" style="font-size:13px;font-weight:700;display:flex;align-items:center;gap:4px">' + icon(I.check, 16, 2.6, '#3F6B4A') + 'انستلم</span>'
                : '<button class="btn small" data-ack="' + c.id + '">استلمت</button>') + '</div>' +
         (acked ? '' : '<div><div class="esc-bar"><i></i></div><span class="esc-note"></span></div>') + '</div>';
-    }).join('') + '</div>' : '<div class="empty">ماكو نداءات هسه</div>';
+    }).join('') + '</div>' : '<div class="empty">ماكو نداءات هسه</div>');
 
     var ready = S.orders.filter(function (o) { return o.status === 'ready' && inSection(o.table_id); });
     document.getElementById('readyCount').textContent = ready.length;
-    document.getElementById('ready').innerHTML = ready.length ? '<div class="cards">' + ready.map(function (o) {
+    setHTML(document.getElementById('ready'), ready.length ? '<div class="cards">' + ready.map(function (o) {
       var items = (o.order_items || []).map(function (x) { return x.qty + '× ' + esc(x.name); }).join(' · ');
       return '<div class="ready-card rise">' + icon(I.plate, 26, 1.8, '#2F5A3A') + '<span class="what"><b>طاولة ' + tableNum(o.table_id) + ' · #' + o.id + '</b><span style="font-size:13px;color:#3E4F40">' + items + '</span></span>' +
         '<button class="btn small sage" data-serve="' + o.id + '">قدّمته</button></div>';
-    }).join('') + '</div>' : '<div class="empty">ماكو طلبات جاهزة</div>';
+    }).join('') + '</div>' : '<div class="empty">ماكو طلبات جاهزة</div>');
 
-    document.getElementById('tables').innerHTML = S.tables.filter(function (t) { return inSection(t.id); }).map(function (t) {
+    setHTML(document.getElementById('tables'), S.tables.filter(function (t) { return inSection(t.id); }).map(function (t) {
       var open = S.sessions.some(function (s) { return s.table_id === t.id; });
       var tc = S.calls.filter(function (c) { return c.table_id === t.id && c.status === 'open'; });
       var cls = !open ? 'closed' : tc.some(function (c) { return c.kind === 'bill'; }) ? 'bill' : tc.length ? 'call' : 'open';
       var label = { closed: 'مسكّرة', open: 'مفتوحة', call: 'نداء', bill: 'الحساب' }[cls];
       return '<button class="tbl ' + cls + '" data-table="' + t.number + '" aria-label="طاولة ' + t.number + ': ' + label + '"><b>' + t.number + '</b><span>' + label + '</span></button>';
-    }).join('');
+    }).join(''));
 
     if (isMgr) {
       document.getElementById('pendCount').textContent = S.pending.length;
-      document.getElementById('pending').innerHTML = S.pending.length ? '<div class="cards">' + S.pending.map(function (p) {
+      setHTML(document.getElementById('pending'), S.pending.length ? '<div class="cards">' + S.pending.map(function (p) {
         return '<div class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px"><b>' + esc(p.display_name) + '</b>' +
           '<div style="display:flex;gap:8px"><select aria-label="الدور" data-role-for="' + p.id + '" style="flex:1">' +
           ['waiter', 'kitchen', 'cashier', 'store', 'admin'].map(function (r) { return '<option value="' + r + '">' + ROLE_LABELS[r] + '</option>'; }).join('') +
           '</select><input type="text" aria-label="القسم" placeholder="القسم (A أو B)" data-sec-for="' + p.id + '" style="width:130px"></div>' +
           '<button class="btn small" data-approve="' + p.id + '">وافق وفعّل الحساب</button></div>';
-      }).join('') + '</div>' : '<div class="empty">ماكو حسابات جديدة</div>';
+      }).join('') + '</div>' : '<div class="empty">ماكو حسابات جديدة</div>');
     }
     tick();
     if (S.sheet) renderSheet();
@@ -155,9 +155,9 @@ darnaAuth('waiter', function (ctx) {
 
   function renderSheet() {
     var host = document.getElementById('sheet');
-    if (!S.sheet) { host.innerHTML = ''; return; }
+    if (!S.sheet) { setHTML(host, ''); return; }
     var t = S.tables.filter(function (x) { return x.number === S.sheet; })[0];
-    if (!t) { host.innerHTML = ''; return; }
+    if (!t) { setHTML(host, ''); return; }
     var open = S.sessions.some(function (s) { return s.table_id === t.id; });
     var orders = S.orders.filter(function (o) { return o.table_id === t.id; });
     var body = '<h2 class="serif" style="font-size:26px">طاولة ' + t.number + '</h2><p class="muted" style="margin:2px 0 14px">قسم ' + esc(t.section) + ' · ' + (open ? 'مفتوحة' : 'مسكّرة') + '</p>';
@@ -172,7 +172,7 @@ darnaAuth('waiter', function (ctx) {
         '<button class="btn block" data-open-table="' + t.number + '"' + (S.busy ? ' disabled' : '') + ' style="min-height:54px">افتح الطاولة</button>';
     }
     body += '<button class="btn ghost block" data-x style="margin-top:8px">رجوع</button>';
-    host.innerHTML = '<div class="overlay" data-backdrop><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>' + body + '</div></div>';
+    setHTML(host, '<div class="overlay" data-backdrop><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>' + body + '</div></div>');
   }
 
   // ---------- actions ----------
