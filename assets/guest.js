@@ -89,8 +89,9 @@
   function plural(n) { return n === 1 ? 'صنف واحد' : n === 2 ? 'صنفين' : n <= 10 ? n + ' أصناف' : n + ' صنف'; }
   function ago(ts) {
     var s = Math.max(0, Math.floor((Date.now() - new Date(ts).getTime()) / 1000));
-    if (s < 60) return 'قبل ' + s + ' ثانية';
-    return 'قبل ' + Math.floor(s / 60) + ' دقيقة';
+    if (s < 60) return 'هسه';
+    var m = Math.floor(s / 60);
+    return m === 1 ? 'قبل دقيقة' : m === 2 ? 'قبل دقيقتين' : 'قبل ' + m + ' دقايق';
   }
 
   function tags(it) {
@@ -235,13 +236,15 @@
     if (orders.length) {
       h += '<button class="orders-pill" data-open="orders">' + icon(I.receipt, 18, 2, '#8A5530') + 'طلباتي' + (active ? ' · ' + active + ' قيد التحضير' : '') + '</button>';
     }
-    var bump = n !== S.lastCount ? ' bump' : '';
+    var changed = n !== S.lastCount;
     S.lastCount = n;
     if (n) {
-      h += '<button class="cart-bar" data-open="cart"><span style="display:flex;align-items:center;gap:12px"><span class="cnt' + bump + '" id="cartCnt">' + icon(I.bag, 22, 2.2) + '<b>' + n + '</b></span>سلتك · ' + plural(n) + '</span>' +
+      h += '<button class="cart-bar" data-open="cart"><span style="display:flex;align-items:center;gap:12px"><span class="cnt" id="cartCnt">' + icon(I.bag, 22, 2.2) + '<b>' + n + '</b></span>سلتك · ' + plural(n) + '</span>' +
         '<span style="display:flex;align-items:center;gap:6px">' + (isOpen() ? 'راجع وأرسل' : 'راجع السلة') + icon(I.arrow, 18, 2.4) + '</span></button>';
     }
     setHTML(box, h);
+    var cnt = document.getElementById('cartCnt');
+    if (cnt && changed) { cnt.classList.remove('bump'); void cnt.offsetWidth; cnt.classList.add('bump'); }
   }
 
   // ---------- sheets ----------
