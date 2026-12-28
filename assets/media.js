@@ -3,13 +3,23 @@
 (function () {
   'use strict';
 
-  // اللقطة: still = صورة، clip = فيديو، loop = يعيد (الصب ينعرض مرة وحدة ويوكف على الكوب المليان)
-  var CLIPS = {
-    tea: {}, coffee: {}, turkish: {}, cappuccino: {}, latte: {}, juice: {},
-    cola: { loop: true }, tikka: { loop: true }
+  // clip = إلها فيديو، loop = الفيديو يعيد (الصب ينعرض مرة وحدة ويوكف على الكوب المليان)
+  var SHOTS = {
+    kebab: {}, tikka: {}, masgouf: {}, soup: {}, kunafa: {}, tea: {},
+    coffee: { clip: true }, turkish: { clip: true }, cappuccino: { clip: true }, latte: { clip: true },
+    juice: { clip: true }, cola: { clip: true, loop: true }
   };
 
-  var DRINK_CAT = /مشروب|قهو|شاي|عص[اي]|drink|coffee|\btea|juice|beverage/i;
+  // الأكلات: لازم الاسم يطابق اللقطة، حتى ما نحط صورة أكلة على أكلة ثانية
+  var DISHES = [
+    [/كباب|kebab/i, 'kebab'],
+    [/^تك[ةه](?!.*دجاج)|تك[ةه] لحم/, 'tikka'],
+    [/مس[گقك]وف|masgouf/i, 'masgouf'],
+    [/شوربة عدس|عدس/, 'soup'],
+    [/كنافة|كنافه|kunafa/i, 'kunafa']
+  ];
+
+  var DRINK_CAT = /مشروب|قهو|[شچ]اي|عص[اي]|drink|coffee|\btea|juice|beverage/i;
   var DRINK_ART = { tea: 1, cola: 1, juice: 1 };
 
   // المشروبات تنعرف من الاسم؛ أول تطابق يفوز. null = مشروب معروف بس ما عدنا لقطته
@@ -19,24 +29,19 @@
     [/[اأ]مر[يه]?كان|فلتر|americano|filter/i, 'coffee'],
     [/قهو[هة]|[اإأ]سبر|turkish|espresso/i, 'turkish'],
     [/حليب|كرك|[اأ]خضر|نعناع|ليمون|مثلج/, null],
-    [/شاي|\btea/i, 'tea'],
-    [/كولا|ب[يب]*سي|cola|pepsi/i, 'cola'],
+    [/[شچ]اي|\btea/i, 'tea'],
+    [/كولا|ب[يب]*سي|غازي|cola|pepsi/i, 'cola'],
     [/برتقال|orange/i, 'juice']
   ];
 
   /** Returns { still, clip, loop, stock } for a menu row, or null when there is nothing real to show. */
   window.dishMedia = function (row, category) {
     if (row.image_url) return { still: row.image_url, clip: null, loop: false, stock: false };
-    var key = null;
-    if (DRINK_ART[row.art] || DRINK_CAT.test(category || '')) {
-      for (var i = 0; i < DRINKS.length; i++) {
-        if (DRINKS[i][0].test(row.name || '')) { key = DRINKS[i][1]; break; }
-      }
-    } else if (row.art === 'tikka' && /تك[ةه]|شيش|دجاج/.test(row.name || '')) {
-      key = 'tikka';
-    }
+    var drink = DRINK_ART[row.art] || DRINK_CAT.test(category || '');
+    var hit = (drink ? DRINKS : DISHES).filter(function (d) { return d[0].test(row.name || ''); })[0];
+    var key = hit && hit[1];
     if (!key) return null;
-    return { still: 'assets/media/' + key + '.jpg', clip: 'assets/media/' + key + '.mp4', loop: !!CLIPS[key].loop, stock: true };
+    return { still: 'assets/media/' + key + '.jpg', clip: SHOTS[key].clip ? 'assets/media/' + key + '.mp4' : null, loop: !!SHOTS[key].loop, stock: true };
   };
 
   var stillOnly = window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
