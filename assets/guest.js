@@ -6,13 +6,14 @@
   var app = document.getElementById('app');
 
   var S = {
-    cats: [], items: [], layout: 'grid', cat: 'all',
+    cats: [], items: [], layout: 'show', cat: 'all', pick: null,
     cart: {}, note: '', state: null, sending: false, calling: false,
     seenCallStatus: {}, seenOrderStatus: {}, sheet: null, loaded: false, badToken: false
   };
-  try { S.layout = localStorage.getItem('darna.layout') || 'grid'; } catch (e) { /* storage blocked */ }
+  try { S.layout = localStorage.getItem('darna.layout2') || 'show'; } catch (e) { /* storage blocked */ }
 
   var I = {
+    show: 'M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 9h1.5a2.5 2.5 0 0 1 0 5H16M8 2v2.5M12 2v2.5',
     grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     reels: 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM10 9l5 3-5 3z',
     sections: 'M3 12V8a3 3 0 0 1 6 0v4zM15 12V8a3 3 0 0 1 6 0v4zM3 17h18M3 21h12',
@@ -153,6 +154,99 @@
       '</div></div>';
   }
 
+  // ---------- show layout: names beside a live stage ----------
+  var show = null; // { stage, listKey }
+
+  function closeShow() {
+    if (!show) return;
+    show.stage.destroy();
+    show = null;
+  }
+
+  function showName(it) {
+    var n = S.cart[it.id] || 0, on = it.id === S.pick;
+    return '<button type="button" class="s-name' + (on ? ' on' : '') + (it.available ? '' : ' out') + '" role="radio" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-pick="' + it.id + '">' +
+      '<span class="nm">' + esc(it.name) + '</span>' +
+      '<span class="sub">' + (it.available ? fmtPrice(it.price) || esc(it.description) : 'خلص هسه') + '</span>' +
+      (n ? '<b class="s-count">' + n + '</b>' : '') + '</button>';
+  }
+
+  function renderShow(box, list) {
+    if (!show || !box.querySelector('.s-wrap')) {
+      closeShow();
+      box.innerHTML = '<div class="s-wrap"><div class="s-side"><div class="s-stage" id="stage"></div><div class="s-info" id="pickInfo" aria-live="polite"></div></div>' +
+        '<div class="s-names" id="names" role="radiogroup" aria-label="أصناف المنيو"></div></div>';
+      show = { stage: DarnaStage.create(document.getElementById('stage')), listKey: '' };
+    }
+    if (!list.length) {
+      S.pick = null;
+    } else if (!list.some(function (x) { return x.id === S.pick; })) {
+      S.pick = (list.filter(function (x) { return x.available; })[0] || list[0]).id;
+    }
+    var h = '';
+    S.cats.forEach(function (c) {
+      var its = list.filter(function (x) { return x.category_id === c.id; });
+      if (!its.length) return;
+      h += (S.cat === 'all' ? '<h2>' + esc(c.name) + '</h2>' : '') + '<div class="s-group">' + its.map(showName).join('') + '</div>';
+    });
+    var key = list.map(function (x) { return x.id; }).join();
+    var names = document.getElementById('names');
+    if (show.listKey !== key) {
+      show.listKey = key;
+      names.innerHTML = '<i class="s-pill"></i><div id="nameList"></div>';
+    }
+    setHTML(document.getElementById('nameList'), h || '<p class="muted">ماكو أصناف بهذا القسم هسه.</p>');
+    renderPick();
+  }
+
+  // يحدّث الاختيار بدون ما يعيد رسم الأسماء، حتى يبقى التركيز والحركة
+  function renderPick() {
+    var it = itemById(S.pick);
+    if (!show) return;
+    document.querySelectorAll('[data-pick]').forEach(function (b) {
+      var on = Number(b.getAttribute('data-pick')) === S.pick;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', on);
+      b.tabIndex = on ? 0 : -1;
+    });
+    movePill();
+    var info = document.getElementById('pickInfo');
+    if (!it) { setHTML(info, ''); return; }
+    var cat = S.cats.filter(function (c) { return c.id === it.category_id; })[0] || {};
+    show.stage.show(it.id, DarnaStage.recipeFor(it, cat.name + ' ' + cat.slug));
+    setHTML(info, '<div class="tx"><div class="hd"><h2>' + esc(it.name) + '</h2>' + tags(it) + '</div>' +
+      (it.description ? '<p>' + esc(it.description) + '</p>' : '') + '<span class="m-price">' + fmtPrice(it.price) + '</span></div>' +
+      (it.available ? addButton(it, true) : '<span class="tag hot">خلص هسه</span>'));
+  }
+
+  function movePill() {
+    var pill = document.querySelector('.s-pill'), on = document.querySelector('.s-name.on');
+    if (!pill) return;
+    pill.style.opacity = on ? 1 : 0;
+    if (!on) return;
+    var a = pill.parentNode.getBoundingClientRect(), b = on.getBoundingClientRect();
+    pill.style.transform = 'translate(' + (b.left - a.left) + 'px,' + (b.top - a.top) + 'px)';
+    pill.style.width = b.width + 'px';
+    pill.style.height = b.height + 'px';
+  }
+  window.addEventListener('resize', movePill);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(movePill);
+
+  function pickByKey(e) {
+    var btns = Array.prototype.slice.call(document.querySelectorAll('[data-pick]'));
+    var i = btns.indexOf(e.target.closest('[data-pick]')), n = -1;
+    if (i < 0) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') n = (i + 1) % btns.length;
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowRight') n = (i - 1 + btns.length) % btns.length;
+    else if (e.key === 'Home') n = 0;
+    else if (e.key === 'End') n = btns.length - 1;
+    if (n < 0) return;
+    e.preventDefault();
+    S.pick = Number(btns[n].getAttribute('data-pick'));
+    renderPick();
+    btns[n].focus();
+  }
+
   function renderMenu() {
     var box = document.getElementById('menu');
     var chips = document.getElementById('chips');
@@ -165,6 +259,8 @@
 
     var list = visibleItems();
     if (!S.loaded) { box.innerHTML = '<div class="center-screen muted">دنحمّل المنيو…</div>'; return; }
+    if (S.layout === 'show') { renderShow(box, list); return; }
+    closeShow();
     if (S.layout === 'list') {
       box.innerHTML = '<div class="m-list">' + list.map(listRow).join('') + '</div>';
     } else if (S.layout === 'reels') {
@@ -314,6 +410,14 @@
       var b = btn.querySelector('.badge');
       if (b) b.textContent = S.cart[id]; else { b = document.createElement('span'); b.className = 'badge'; b.textContent = S.cart[id]; btn.appendChild(b); }
     }
+    if (S.layout === 'show') {
+      var nb = document.querySelector('[data-pick="' + id + '"]');
+      if (nb) {
+        var c = nb.querySelector('.s-count');
+        if (!c) { c = document.createElement('b'); nb.appendChild(c); }
+        c.textContent = S.cart[id]; c.className = 's-count'; void c.offsetWidth; c.className = 's-count pop';
+      }
+    }
     renderBottom();
   }
 
@@ -359,10 +463,11 @@
     var t = e.target.closest('button, a, [data-backdrop]');
     if (!t) return;
     if (t.hasAttribute('data-backdrop') && e.target === t) { closeSheet(); return; }
+    if (t.hasAttribute('data-pick')) { S.pick = Number(t.getAttribute('data-pick')); renderPick(); return; }
     if (t.hasAttribute('data-add')) { add(Number(t.getAttribute('data-add')), t); return; }
     if (t.hasAttribute('data-layout')) {
       S.layout = t.getAttribute('data-layout');
-      try { localStorage.setItem('darna.layout', S.layout); } catch (err) { /* ignore */ }
+      try { localStorage.setItem('darna.layout2', S.layout); } catch (err) { /* ignore */ }
       renderMenu();
       if (S.layout === 'reels') document.getElementById('menu').scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
@@ -385,11 +490,12 @@
       renderBottom();
     }
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.sheet) closeSheet(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.sheet) closeSheet(); else pickByKey(e); });
 
   // ---------- shell ----------
   function render() {
     if (S.badToken) {
+      closeShow();
       app.innerHTML = '<div class="center-screen">' + lampSvg(40) + '<h1 class="serif" style="font-size:30px">الكود مو صحيح</h1><p class="muted">امسح الكود اللي على طاولتك مرة ثانية، أو اسأل الويتر.</p></div>';
       return;
     }
@@ -400,6 +506,7 @@
       '<div class="g-notice hidden" id="notice"></div><div class="g-calls" id="calls"></div>' +
       '<h1 class="g-title">شتشتهي اليوم؟</h1>' +
       '<div class="seg g-seg" role="group" aria-label="طريقة العرض">' +
+      '<button data-layout="show">' + icon(I.show, 16, 2.2) + 'عرض</button>' +
       '<button data-layout="grid">' + icon(I.grid, 16, 2.2) + 'شبكة</button>' +
       '<button data-layout="reels">' + icon(I.reels, 16, 2.2) + 'ريلز</button>' +
       '<button data-layout="sections">' + icon(I.sections, 16, 2.2) + 'أقسام</button>' +
