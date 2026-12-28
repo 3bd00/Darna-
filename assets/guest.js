@@ -6,29 +6,21 @@
   var app = document.getElementById('app');
 
   var S = {
-    cats: [], items: [], layout: 'show', cat: 'all', pick: null,
+    cats: [], items: [], cat: 'all', pick: null,
     cart: {}, note: '', state: null, sending: false, calling: false,
     seenCallStatus: {}, seenOrderStatus: {}, sheet: null, loaded: false, badToken: false
   };
-  try { S.layout = localStorage.getItem('darna.layout2') || 'show'; } catch (e) { /* storage blocked */ }
 
   var I = {
-    show: 'M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 9h1.5a2.5 2.5 0 0 1 0 5H16M8 2v2.5M12 2v2.5',
-    grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-    reels: 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM10 9l5 3-5 3z',
-    sections: 'M3 12V8a3 3 0 0 1 6 0v4zM15 12V8a3 3 0 0 1 6 0v4zM3 17h18M3 21h12',
-    list: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
     plus: 'M12 5v14M5 12h14',
     minus: 'M5 12h14',
     bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
     bag: 'M5 7h14l-1.2 13H6.2L5 7zM9 7V5a3 3 0 0 1 6 0v2',
     arrow: 'M19 12H5M11 18l-6-6 6-6',
-    spark: 'M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z',
     flame: 'M12 2c2.5 3.5 6 6 6 11a6 6 0 0 1-12 0c0-2.6 1.3-4.2 2.6-5.3 0 2.3 1.2 3.6 2.4 3.6 0-3.6-1.2-6 1-9.3z',
     check: 'M5 12l5 5L20 7',
     info: 'M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18M12 8h.01M11 12h1v5h1',
-    receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6',
-    up: 'M6 15l6-6 6 6'
+    receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6'
   };
 
   // ---------- data ----------
@@ -112,174 +104,67 @@
     return '<button class="icon-btn" data-add="' + it.id + '" aria-label="أضف ' + esc(it.name) + '"' + dis + '>' + icon(I.plus, 20, 2.6) + badge + '</button>';
   }
 
-  function visual(it) {
-    return dishVisual(it) + (it.available ? '' : '<div class="soldout">خلص هسه</div>');
-  }
+  function catOf(it) { return S.cats.filter(function (c) { return c.id === it.category_id; })[0] || { name: '', slug: '' }; }
+  function mediaOf(it) { var c = catOf(it); return dishMedia(it, c.name + ' ' + c.slug); }
 
-  function fxLine(it) {
-    return it.fx ? '<span class="m-fx">' + icon(I.spark, 11, 0).replace('fill="none"', 'fill="currentColor"') + esc(it.fx) + '</span>' : '';
-  }
+  // ---------- menu: one big real shot, dishes under it ----------
+  var screen = null;
 
-  // ---------- menu layouts ----------
   function visibleItems() {
-    return S.items.filter(function (it) {
-      if (S.cat === 'all') return true;
-      var c = S.cats.filter(function (x) { return x.slug === S.cat; })[0];
-      return c && it.category_id === c.id;
-    });
+    return S.items.filter(function (it) { return S.cat === 'all' || catOf(it).slug === S.cat; });
   }
 
-  function gridCard(it, i) {
-    return '<div class="card m-card rise" style="animation-delay:' + (i * 0.05).toFixed(2) + 's">' +
-      '<div class="arch">' + visual(it) + '<div class="tags">' + tags(it) + '</div></div>' +
-      '<div class="m-body"><div class="m-name">' + esc(it.name) + '</div>' +
-      '<div class="m-desc">' + esc(it.description) + '</div>' + fxLine(it) +
-      '<div class="m-row"><span class="m-price">' + fmtPrice(it.price) + '</span>' + addButton(it) + '</div></div></div>';
-  }
-
-  function listRow(it, i) {
-    return '<div class="m-li rise" style="animation-delay:' + (i * 0.04).toFixed(2) + 's">' +
-      '<div class="arch">' + visual(it) + '</div>' +
-      '<div class="info"><div style="display:flex;align-items:center;gap:6px"><span class="m-name">' + esc(it.name) + '</span>' + tags(it) + '</div>' +
-      '<span class="m-desc">' + esc(it.description) + '</span><span class="m-price">' + fmtPrice(it.price) + '</span></div>' +
-      addButton(it) + '</div>';
-  }
-
-  function reelCard(it, i) {
-    return '<div class="m-reel"><div class="card">' +
-      '<div class="arch">' + visual(it) + '<span class="fx">' + esc(it.fx ? 'أنميشن: ' + it.fx : '') + '</span><div class="tags">' + tags(it) + '</div></div>' +
-      '<h2>' + esc(it.name) + '</h2><p class="muted" style="margin:0;font-size:14px;line-height:1.6">' + esc(it.description) + '</p>' +
-      '<div class="m-row" style="margin-top:8px"><span class="m-price" style="font-size:16px">' + fmtPrice(it.price) + '</span>' + addButton(it, true) + '</div>' +
-      (i === 0 ? '<div class="muted" style="display:flex;justify-content:center;gap:4px;font-size:12px;margin-top:6px">' + icon(I.up, 14, 2.4) + 'اسحب لفوك للوجبة الجاية</div>' : '') +
-      '</div></div>';
-  }
-
-  // ---------- show layout: names beside a live stage ----------
-  var show = null; // { stage, listKey }
-
-  function closeShow() {
-    if (!show) return;
-    show.stage.destroy();
-    show = null;
-  }
-
-  function showName(it) {
-    var n = S.cart[it.id] || 0, on = it.id === S.pick;
-    return '<button type="button" class="s-name' + (on ? ' on' : '') + (it.available ? '' : ' out') + '" role="radio" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-pick="' + it.id + '">' +
-      '<span class="nm">' + esc(it.name) + '</span>' +
-      '<span class="sub">' + (it.available ? fmtPrice(it.price) || esc(it.description) : 'خلص هسه') + '</span>' +
-      (n ? '<b class="s-count">' + n + '</b>' : '') + '</button>';
-  }
-
-  function renderShow(box, list) {
-    if (!show || !box.querySelector('.s-wrap')) {
-      closeShow();
-      box.innerHTML = '<div class="s-wrap"><div class="s-side"><div class="s-stage" id="stage"></div><div class="s-info" id="pickInfo" aria-live="polite"></div></div>' +
-        '<div class="s-names" id="names" role="radiogroup" aria-label="أصناف المنيو"></div></div>';
-      show = { stage: DarnaStage.create(document.getElementById('stage')), listKey: '' };
-    }
-    if (!list.length) {
-      S.pick = null;
-    } else if (!list.some(function (x) { return x.id === S.pick; })) {
-      S.pick = (list.filter(function (x) { return x.available; })[0] || list[0]).id;
-    }
-    var h = '';
-    S.cats.forEach(function (c) {
-      var its = list.filter(function (x) { return x.category_id === c.id; });
-      if (!its.length) return;
-      h += (S.cat === 'all' ? '<h2>' + esc(c.name) + '</h2>' : '') + '<div class="s-group">' + its.map(showName).join('') + '</div>';
-    });
-    var key = list.map(function (x) { return x.id; }).join();
-    var names = document.getElementById('names');
-    if (show.listKey !== key) {
-      show.listKey = key;
-      names.innerHTML = '<i class="s-pill"></i><div id="nameList"></div>';
-    }
-    setHTML(document.getElementById('nameList'), h || '<p class="muted">ماكو أصناف بهذا القسم هسه.</p>');
-    renderPick();
-  }
-
-  // يحدّث الاختيار بدون ما يعيد رسم الأسماء، حتى يبقى التركيز والحركة
-  function renderPick() {
-    var it = itemById(S.pick);
-    if (!show) return;
-    document.querySelectorAll('[data-pick]').forEach(function (b) {
-      var on = Number(b.getAttribute('data-pick')) === S.pick;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-checked', on);
-      b.tabIndex = on ? 0 : -1;
-    });
-    movePill();
-    var info = document.getElementById('pickInfo');
-    if (!it) { setHTML(info, ''); return; }
-    var cat = S.cats.filter(function (c) { return c.id === it.category_id; })[0] || {};
-    show.stage.show(it.id, DarnaStage.recipeFor(it, cat.name + ' ' + cat.slug));
-    setHTML(info, '<div class="tx"><div class="hd"><h2>' + esc(it.name) + '</h2>' + tags(it) + '</div>' +
-      (it.description ? '<p>' + esc(it.description) + '</p>' : '') + '<span class="m-price">' + fmtPrice(it.price) + '</span></div>' +
-      (it.available ? addButton(it, true) : '<span class="tag hot">خلص هسه</span>'));
-  }
-
-  function movePill() {
-    var pill = document.querySelector('.s-pill'), on = document.querySelector('.s-name.on');
-    if (!pill) return;
-    pill.style.opacity = on ? 1 : 0;
-    if (!on) return;
-    var a = pill.parentNode.getBoundingClientRect(), b = on.getBoundingClientRect();
-    pill.style.transform = 'translate(' + (b.left - a.left) + 'px,' + (b.top - a.top) + 'px)';
-    pill.style.width = b.width + 'px';
-    pill.style.height = b.height + 'px';
-  }
-  window.addEventListener('resize', movePill);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(movePill);
-
-  function pickByKey(e) {
-    var btns = Array.prototype.slice.call(document.querySelectorAll('[data-pick]'));
-    var i = btns.indexOf(e.target.closest('[data-pick]')), n = -1;
-    if (i < 0) return;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') n = (i + 1) % btns.length;
-    else if (e.key === 'ArrowUp' || e.key === 'ArrowRight') n = (i - 1 + btns.length) % btns.length;
-    else if (e.key === 'Home') n = 0;
-    else if (e.key === 'End') n = btns.length - 1;
-    if (n < 0) return;
-    e.preventDefault();
-    S.pick = Number(btns[n].getAttribute('data-pick'));
-    renderPick();
-    btns[n].focus();
+  function row(it) {
+    var on = it.id === S.pick, m = mediaOf(it);
+    return '<div class="d-row' + (on ? ' on' : '') + (it.available ? '' : ' out') + '" data-row="' + it.id + '">' +
+      '<button type="button" class="d-pick" data-pick="' + it.id + '" aria-pressed="' + on + '">' +
+      '<span class="d-thumb">' + (m ? '<img src="' + esc(m.still) + '" alt="" loading="lazy">' : '') + '</span>' +
+      '<span class="d-txt"><span class="nm">' + esc(it.name) + '</span>' +
+      (it.description ? '<span class="ds">' + esc(it.description) + '</span>' : '') +
+      '<span class="pr">' + (it.available ? fmtPrice(it.price) : 'خلص هسه') + '</span></span></button>' +
+      (it.available ? addButton(it) : '') + '</div>';
   }
 
   function renderMenu() {
-    var box = document.getElementById('menu');
-    var chips = document.getElementById('chips');
-    if (!box) return;
-    chips.classList.toggle('hidden', S.layout === 'sections');
-    chips.innerHTML = [{ slug: 'all', name: 'الكل' }].concat(S.cats).map(function (c) {
-      return '<button class="chip' + (S.cat === c.slug ? ' on' : '') + '" data-cat="' + esc(c.slug) + '">' + esc(c.name) + '</button>';
-    }).join('');
-    document.querySelectorAll('[data-layout]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-layout') === S.layout); });
-
-    var list = visibleItems();
-    if (!S.loaded) { box.innerHTML = '<div class="center-screen muted">دنحمّل المنيو…</div>'; return; }
-    if (S.layout === 'show') { renderShow(box, list); return; }
-    closeShow();
-    if (S.layout === 'list') {
-      box.innerHTML = '<div class="m-list">' + list.map(listRow).join('') + '</div>';
-    } else if (S.layout === 'reels') {
-      box.innerHTML = '<div class="m-reels hs">' + list.map(reelCard).join('') + '</div>';
-    } else if (S.layout === 'sections') {
-      var stories = S.cats.map(function (c) {
-        var first = S.items.filter(function (x) { return x.category_id === c.id; })[0];
-        return '<a class="m-story" href="#sec-' + esc(c.slug) + '"><span class="ring"><span class="in">' + (first ? dishVisual(first) : '') + '</span></span>' + esc(c.name) + '</a>';
-      }).join('');
-      var secs = S.cats.map(function (c) {
-        var its = S.items.filter(function (x) { return x.category_id === c.id; });
-        return '<section id="sec-' + esc(c.slug) + '" style="display:flex;flex-direction:column;gap:10px">' +
-          '<div class="m-sec-head"><h2>' + esc(c.name) + '</h2><span class="muted" style="font-size:12px">' + plural(its.length) + '</span></div>' +
-          '<div class="m-row-scroll hs">' + its.map(gridCard).join('') + '</div></section>';
-      }).join('');
-      box.innerHTML = '<div class="m-sections"><div class="m-stories hs">' + stories + '</div>' + secs + '</div>';
-    } else {
-      box.innerHTML = '<div class="m-grid">' + list.map(gridCard).join('') + '</div>';
+    var list = document.getElementById('menu'), chips = document.getElementById('chips');
+    if (!list) return;
+    if (!S.loaded) { setHTML(list, '<p class="d-msg">دنحمّل المنيو…</p>'); return; }
+    var items = visibleItems();
+    if (items.length && !items.some(function (x) { return x.id === S.pick; })) {
+      // نبدي بصنف متوفر وعنده لقطة، حتى الشاشة تفتح على شي حقيقي
+      var ok = items.filter(function (x) { return x.available; });
+      S.pick = (ok.filter(mediaOf)[0] || ok[0] || items[0]).id;
     }
+    setHTML(chips, [{ slug: 'all', name: 'الكل' }].concat(S.cats).map(function (c) {
+      var on = S.cat === c.slug;
+      return '<button class="chip' + (on ? ' on' : '') + '" data-cat="' + esc(c.slug) + '" aria-pressed="' + on + '">' + esc(c.name) + '</button>';
+    }).join(''));
+    var h = S.cats.map(function (c) {
+      var its = items.filter(function (x) { return x.category_id === c.id; });
+      if (!its.length) return '';
+      return '<section>' + (S.cat === 'all' ? '<h2>' + esc(c.name) + '</h2>' : '') + its.map(row).join('') + '</section>';
+    }).join('');
+    list.innerHTML = h || '<p class="d-msg">ماكو أصناف بهذا القسم هسه.</p>';
+    list.__html = null;
+    renderPick();
+  }
+
+  // يحدّث الاختيار بدون إعادة رسم القائمة، حتى يبقى التركيز ومكان التمرير
+  function renderPick() {
+    var it = itemById(S.pick);
+    document.querySelectorAll('[data-row]').forEach(function (r) {
+      var on = Number(r.getAttribute('data-row')) === S.pick;
+      r.classList.toggle('on', on);
+      r.querySelector('.d-pick').setAttribute('aria-pressed', on);
+    });
+    if (!it || !screen) return;
+    var m = mediaOf(it);
+    screen.show(it.id, m, it.name);
+    setHTML(document.getElementById('pickInfo'),
+      '<div class="h-tx" aria-live="polite"><div class="h-tags">' + tags(it) + (m && m.stock ? '<span class="h-stock">لقطة تعبيرية</span>' : '') + '</div>' +
+      '<h1>' + esc(it.name) + '</h1>' + (it.description ? '<p>' + esc(it.description) + '</p>' : '') +
+      '<span class="h-price">' + fmtPrice(it.price) + '</span></div>' +
+      (it.available ? addButton(it, true) : '<span class="tag hot">خلص هسه</span>'));
   }
 
   // ---------- header, notices, calls, bottom ----------
@@ -330,7 +215,7 @@
     var active = orders.filter(function (o) { return o.status !== 'served'; }).length;
     var h = '';
     if (orders.length) {
-      h += '<button class="orders-pill" data-open="orders">' + icon(I.receipt, 18, 2, '#8A5530') + 'طلباتي' + (active ? ' · ' + active + ' قيد التحضير' : '') + '</button>';
+      h += '<button class="orders-pill" data-open="orders">' + icon(I.receipt, 18, 2) + 'طلباتي' + (active ? ' · ' + active + ' قيد التحضير' : '') + '</button>';
     }
     var changed = n !== S.lastCount;
     S.lastCount = n;
@@ -355,7 +240,7 @@
       var open = isOpen(), grace = isGrace();
       var opts = ['waiter', 'water', 'bill', 'clean'].map(function (k) {
         var ok = open || (grace && (k === 'waiter' || k === 'water'));
-        var color = k === 'water' ? '#2E6E9E' : k === 'clean' ? '#3F6B4A' : k === 'bill' ? '#2E4766' : '#8A5530';
+        var color = 'var(--gold)';
         return '<button class="opt" data-call="' + k + '"' + (ok && !S.calling ? '' : ' disabled') + '>' + icon(CALL_ICONS[k], 24, 2, color) + CALL_LABELS[k] + '</button>';
       }).join('');
       body = '<h2 class="serif" style="font-size:24px">شتحتاج؟</h2>' +
@@ -407,17 +292,14 @@
       p.className = 'plus1'; p.textContent = '+1'; p.dir = 'ltr';
       btn.appendChild(p);
       setTimeout(function () { p.remove(); }, 900);
-      var b = btn.querySelector('.badge');
-      if (b) b.textContent = S.cart[id]; else { b = document.createElement('span'); b.className = 'badge'; b.textContent = S.cart[id]; btn.appendChild(b); }
     }
-    if (S.layout === 'show') {
-      var nb = document.querySelector('[data-pick="' + id + '"]');
-      if (nb) {
-        var c = nb.querySelector('.s-count');
-        if (!c) { c = document.createElement('b'); nb.appendChild(c); }
-        c.textContent = S.cart[id]; c.className = 's-count'; void c.offsetWidth; c.className = 's-count pop';
-      }
-    }
+    document.querySelectorAll('[data-add="' + id + '"]').forEach(function (x) {
+      var b = x.querySelector('.badge');
+      if (!b) { b = document.createElement('span'); b.className = 'badge'; x.appendChild(b); }
+      b.textContent = S.cart[id];
+    });
+    var info = document.getElementById('pickInfo');
+    if (info) info.__html = null; // عدّاد السلة تغيّر خارج setHTML
     renderBottom();
   }
 
@@ -465,13 +347,6 @@
     if (t.hasAttribute('data-backdrop') && e.target === t) { closeSheet(); return; }
     if (t.hasAttribute('data-pick')) { S.pick = Number(t.getAttribute('data-pick')); renderPick(); return; }
     if (t.hasAttribute('data-add')) { add(Number(t.getAttribute('data-add')), t); return; }
-    if (t.hasAttribute('data-layout')) {
-      S.layout = t.getAttribute('data-layout');
-      try { localStorage.setItem('darna.layout2', S.layout); } catch (err) { /* ignore */ }
-      renderMenu();
-      if (S.layout === 'reels') document.getElementById('menu').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
-    }
     if (t.hasAttribute('data-cat')) { S.cat = t.getAttribute('data-cat'); renderMenu(); return; }
     if (t.hasAttribute('data-open')) { openSheet(t.getAttribute('data-open')); return; }
     if (t.id === 'callBtn') { openSheet('call'); return; }
@@ -490,35 +365,30 @@
       renderBottom();
     }
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.sheet) closeSheet(); else pickByKey(e); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.sheet) closeSheet(); });
 
   // ---------- shell ----------
   function render() {
     if (S.badToken) {
-      closeShow();
-      app.innerHTML = '<div class="center-screen">' + lampSvg(40) + '<h1 class="serif" style="font-size:30px">الكود مو صحيح</h1><p class="muted">امسح الكود اللي على طاولتك مرة ثانية، أو اسأل الويتر.</p></div>';
+      app.innerHTML = '<div class="center-screen"><h1 class="serif" style="font-size:30px">الكود مو صحيح</h1><p class="muted">امسح الكود اللي على طاولتك مرة ثانية، أو اسأل الويتر.</p></div>';
       return;
     }
     app.innerHTML =
-      '<header class="g-head"><div class="brand">' + lampSvg(28) + '<div style="display:flex;flex-direction:column"><span class="brand-name">' + esc(DARNA.restaurantName) + '</span><span class="g-status" id="status"></span></div></div>' +
-      (token ? '<button class="call-btn" id="callBtn" disabled>' + icon(I.bell, 20, 2, '#8A5530') + 'نادي الويتر</button>' : '') + '</header>' +
-      '<div class="lattice"></div>' +
+      '<div class="hero"><div class="screen" id="screen"></div>' +
+      '<header class="h-top"><div><span class="brand-name">' + esc(DARNA.restaurantName) + '</span><span class="g-status" id="status"></span></div>' +
+      (token ? '<button class="call-btn" id="callBtn" disabled>' + icon(I.bell, 20, 2) + 'نادي الويتر</button>' : '') + '</header>' +
+      '<div class="h-info" id="pickInfo"></div></div>' +
+      '<div class="page"><nav class="g-chips hs" id="chips" aria-label="أقسام المنيو"></nav>' +
       '<div class="g-notice hidden" id="notice"></div><div class="g-calls" id="calls"></div>' +
-      '<h1 class="g-title">شتشتهي اليوم؟</h1>' +
-      '<div class="seg g-seg" role="group" aria-label="طريقة العرض">' +
-      '<button data-layout="show">' + icon(I.show, 16, 2.2) + 'عرض</button>' +
-      '<button data-layout="grid">' + icon(I.grid, 16, 2.2) + 'شبكة</button>' +
-      '<button data-layout="reels">' + icon(I.reels, 16, 2.2) + 'ريلز</button>' +
-      '<button data-layout="sections">' + icon(I.sections, 16, 2.2) + 'أقسام</button>' +
-      '<button data-layout="list">' + icon(I.list, 16, 2.2) + 'قائمة</button></div>' +
-      '<div class="g-chips hs" id="chips"></div><main id="menu"></main>' +
+      '<main id="menu"></main></div>' +
       '<div class="g-bottom" id="bottom"></div><div id="sheet"></div>';
+    screen = createScreen(document.getElementById('screen'));
     renderHeader(); renderCalls(); renderMenu(); renderBottom();
   }
 
   render();
   loadMenu().then(function () { renderMenu(); }).catch(function () {
-    document.getElementById('menu').innerHTML = '<div class="center-screen muted">ما گدرنا نحمّل المنيو. تأكد من الإنترنت وحدّث الصفحة.</div>';
+    document.getElementById('menu').innerHTML = '<div class="d-msg">ما گدرنا نحمّل المنيو. تأكد من الإنترنت وحدّث الصفحة.</div>';
   });
   if (token) { poll().then(startPolling); }
   setInterval(function () { if (S.state) renderCalls(); }, 5000);
