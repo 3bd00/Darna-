@@ -5,23 +5,23 @@ window.darnaAuth = function (page, onReady) {
   var ROLE = { owner: 'المالك', admin: 'الأدمن', waiter: 'ويتر', kitchen: 'المطبخ', cashier: 'كاشير', store: 'المخزن والمشتريات', pending: 'بانتظار الموافقة' };
   window.ROLE_LABELS = ROLE;
 
-  function shell(inner) {
-    app.innerHTML = '<div class="auth-box"><div class="brand" style="justify-content:center">' + lampSvg(34) +
-      '<span class="brand-name" style="font-size:34px">' + esc(DARNA.restaurantName) + '</span></div>' + inner + '</div>';
+  function shell(title, sub, inner) {
+    app.innerHTML = '<div class="auth">' + '<header>' + logoSvg(68) + '<h1>' + title + '</h1><p class="muted">' + sub + '</p></header>' + inner + '</div>';
   }
 
   function showLogin(mode, msg, ok) {
-    var signup = mode === 'up';
-    shell('<h1 class="serif" style="font-size:28px;text-align:center">' + (signup ? 'حساب موظف جديد' : 'دخول الموظفين') + '</h1>' +
-      (msg ? '<div class="' + (ok ? 'auth-ok' : 'auth-err') + '" role="alert">' + esc(msg) + '</div>' : '') +
-      '<form id="authForm" novalidate>' +
-      (signup ? '<div><label for="name">اسمك</label><input id="name" type="text" autocomplete="name" required></div>' : '') +
-      '<div><label for="email">الإيميل</label><input id="email" type="email" dir="ltr" autocomplete="email" required></div>' +
+    var signup = mode === 'up', keep = {};
+    ['name', 'email'].forEach(function (k) { var el = document.getElementById(k); keep[k] = el ? el.value : ''; });
+    shell(esc(DARNA.restaurantName) + ' — بوابة الموظفين', 'سجّل دخولك أو سوّي حساب موظف جديد',
+      '<div class="tabs" role="group" aria-label="نوع الدخول"><button type="button" data-mode="in" aria-pressed="' + !signup + '">دخول الموظفين</button><button type="button" data-mode="up" aria-pressed="' + signup + '">حساب موظف جديد</button></div>' +
+      '<form id="authForm" class="card stack" novalidate>' +
+      (msg ? '<div class="msg ' + (ok ? 'ok' : 'err') + '" role="alert">' + esc(msg) + '</div>' : '') +
+      (signup ? '<div><label for="name">اسمك</label><input id="name" type="text" autocomplete="name" required value="' + esc(keep.name) + '"></div>' : '') +
+      '<div><label for="email">الإيميل</label><input id="email" type="email" dir="ltr" autocomplete="email" required value="' + esc(keep.email) + '"></div>' +
       '<div><label for="pass">الرمز</label><input id="pass" type="password" dir="ltr" autocomplete="' + (signup ? 'new-password' : 'current-password') + '" minlength="8" required></div>' +
-      '<button class="btn block" type="submit" style="min-height:52px">' + (signup ? 'سوّي الحساب' : 'دخول') + '</button></form>' +
-      '<button class="linkish" id="switchMode" type="button">' + (signup ? 'عندي حساب، أريد أدخل' : 'ما عندي حساب، أريد أسوي واحد') + '</button>' +
-      (signup ? '<p class="muted" style="font-size:13px;margin:0">الحساب الجديد ما يشتغل إلا بعد ما يوافق عليه المالك ويحدد دورك.</p>' : ''));
-    document.getElementById('switchMode').onclick = function () { showLogin(signup ? 'in' : 'up'); };
+      '<button class="btn block" type="submit">' + (signup ? 'سوّي الحساب' : 'دخول') + '</button>' +
+      (signup ? '<p class="muted small">الحساب الجديد ما يشتغل إلا بعد ما يوافق عليه المالك ويحدد دورك.</p>' : '') + '</form>');
+    document.querySelectorAll('[data-mode]').forEach(function (b) { b.onclick = function () { showLogin(b.getAttribute('data-mode')); }; });
     document.getElementById('authForm').onsubmit = function (e) {
       e.preventDefault();
       var email = document.getElementById('email').value.trim();
@@ -49,9 +49,9 @@ window.darnaAuth = function (page, onReady) {
   }
 
   function showPending(me) {
-    shell('<div class="center-screen" style="min-height:auto"><h1 class="serif" style="font-size:28px">هلا ' + esc(me.display_name) + '</h1>' +
-      '<p class="muted">حسابك ينتظر موافقة المالك. من يوافق ويحدد دورك، حدّث الصفحة.</p>' +
-      '<button class="btn ghost" id="out">طلوع</button></div>');
+    shell('هلا ' + esc(me.display_name), esc(DARNA.restaurantName) + ' — بوابة الموظفين', '<div class="state"><span class="disc amber">' + ms('hourglass_top', 38) + '</span><h2>بانتظار الموافقة</h2>' +
+      '<p>وصل طلبك. من يوافق المالك ويحدد دورك، حدّث الصفحة وتدخل.</p>' +
+      '<button class="btn block" onclick="location.reload()">حدّث الصفحة</button><button class="btn soft block" id="out">طلوع</button></div>');
     document.getElementById('out').onclick = function () { sb.auth.signOut().then(function () { showLogin('in'); }); };
   }
 
@@ -67,24 +67,30 @@ window.darnaAuth = function (page, onReady) {
     });
   }
 
-  window.darnaTopBar = function (ctx, active) {
-    var isMgr = ctx.me.role === 'owner' || ctx.me.role === 'admin';
-    var links = [
-      { href: 'staff.html', id: 'waiter', label: 'الويتر' },
-      { href: 'kitchen.html', id: 'kitchen', label: 'المطبخ' }
-    ];
-    if (isMgr) links.push({ href: 'qr.html', id: 'qr', label: 'أكواد الطاولات' });
-    return '<header class="s-top no-print"><div class="brand">' + lampSvg(24) + '<div style="display:flex;flex-direction:column;line-height:1.25"><span class="brand-name">' + esc(DARNA.restaurantName) + '</span>' +
-      '<span class="muted" style="font-size:12px">' + esc(ctx.me.display_name) + ' · ' + esc(ctx.roleLabel) + '</span></div></div>' +
-      '<nav class="s-nav" aria-label="صفحات الموظفين">' + links.map(function (l) {
-        return '<a href="' + l.href + '"' + (l.id === active ? ' class="on" aria-current="page"' : '') + '>' + l.label + '</a>';
-      }).join('') + '<button id="signOut" type="button">طلوع</button></nav></header>';
+  // قائمة التنقل بين صفحات الموظفين
+  window.darnaMenu = function (ctx, active) {
+    var links = [['staff.html', 'waiter', 'الويتر', 'room_service'], ['kitchen.html', 'kitchen', 'المطبخ', 'skillet']];
+    if (ctx.me.role === 'owner' || ctx.me.role === 'admin') links.push(['owner.html', 'owner', 'حسابات الموظفين', 'group_add'], ['qr.html', 'qr', 'أكواد الطاولات', 'qr_code_2']);
+    return '<details class="menu no-print"><summary class="round" aria-label="القائمة">' + ms('menu', 24) + '</summary><nav class="card" aria-label="صفحات الموظفين"><p class="muted">' + esc(ctx.me.display_name) + ' · ' + esc(ctx.roleLabel) + '</p>' +
+      links.map(function (l) { return '<a href="' + l[0] + '"' + (l[1] === active ? ' aria-current="page"' : '') + '>' + ms(l[3]) + l[2] + '</a>'; }).join('') +
+      '<button id="signOut" type="button">' + ms('lock') + 'طلوع</button></nav></details>';
+  };
+
+  // ترويسة صفحات الإدارة
+  window.darnaAdmin = function (ctx, active, body) {
+    return '<header class="top no-print"><div class="in wide split"><div class="brand">' + logoSvg(46) + '<div><h1>إدارة ' + esc(DARNA.restaurantName) + '</h1><p>لوحة المالك والأدمن</p></div></div>' + darnaMenu(ctx, active) + '</div>' +
+      '<nav class="in wide chips" aria-label="الإدارة"><a class="chip' + (active === 'owner' ? ' on' : '') + '" href="owner.html">' + ms('group_add') + 'حسابات الموظفين</a><a class="chip' + (active === 'qr' ? ' on' : '') + '" href="qr.html">' + ms('qr_code_2') + 'أكواد الطاولات</a></nav></header><main class="in wide stack">' + body + '</main>';
+  };
+  window.darnaMgrOnly = function (ctx) {
+    if (ctx.me.role === 'owner' || ctx.me.role === 'admin') return true;
+    app.innerHTML = '<div class="auth"><div class="state"><span class="disc amber">' + ms('lock', 36) + '</span><h1>هاي الصفحة للمالك والأدمن</h1><a class="btn block" href="staff.html">روح لصفحة الويتر</a></div></div>';
+    return false;
   };
 
   document.addEventListener('click', function (e) {
-    if (e.target && e.target.id === 'signOut') {
-      sb.auth.signOut().then(function () { location.reload(); });
-    }
+    if (e.target.closest('#signOut')) sb.auth.signOut().then(function () { location.reload(); });
+    var m = document.querySelector('details.menu[open]');
+    if (m && !m.contains(e.target)) m.open = false;
   });
 
   check();
