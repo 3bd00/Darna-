@@ -4,10 +4,9 @@ darnaAuth('kitchen', function (ctx) {
   var app = document.getElementById('app');
   var LATE = 10 * 60;
   var S = { orders: [], tables: {}, known: null };
-  document.body.classList.add('kitchen-body');
 
-  app.innerHTML = darnaTopBar(ctx, 'kitchen') +
-    '<div id="perm" style="padding:14px 14px 0"></div><div class="k-cols" id="cols"></div>';
+  app.innerHTML = '<div class="kitchen"><header class="card split"><div class="brand">' + logoSvg(48) + '<div><h1>شاشة المطبخ — ' + esc(DARNA.restaurantName) + '</h1><p>تحديث مباشر للطلبات</p></div></div><div class="split"><div class="row" id="sums"></div>' + darnaMenu(ctx, 'kitchen') + '</div></header>' +
+    '<div id="perm"></div><main class="cols" id="cols"></main></div>';
 
   function load() {
     return Promise.all([
@@ -38,24 +37,22 @@ darnaAuth('kitchen', function (ctx) {
   function render() {
     var perm = document.getElementById('perm');
     setHTML(perm, ('Notification' in window && Notification.permission === 'default')
-      ? '<div class="alert-bar"><span>فعّل الصوت والإشعارات حتى تنتبه للطلبات الجديدة.</span><button class="btn small" id="enableNotif">فعّل</button></div>' : '');
+      ? '<div class="ask">' + ms('volume_up', 26) + '<p><b>فعّل الصوت والإشعارات</b><br>حتى تنتبه للطلبات الجديدة.</p><button class="btn blue" id="enableNotif">فعّل</button></div>' : '');
     var cols = [
-      { st: 'new', title: 'جديد', color: '#E7B14A', btn: 'ابدأ التحضير', next: 'prep', cls: '' },
-      { st: 'prep', title: 'ديتحضّر', color: '#8FA6C4', btn: 'جاهز', next: 'ready', cls: 'sage' },
-      { st: 'ready', title: 'جاهز', color: '#7FC08F', btn: 'استلمه الويتر', next: 'served', cls: 'ghost' }
+      { st: 'new', title: 'جديد', tone: 'red', btn: 'ابدأ التحضير', next: 'prep', cls: '' },
+      { st: 'prep', title: 'ديتحضّر', tone: 'amber', btn: 'جاهز للتقديم', next: 'ready', cls: 'blue' },
+      { st: 'ready', title: 'جاهز', tone: 'green', btn: 'استلمه الويتر', next: 'served', cls: 'soft' }
     ];
+    cols.forEach(function (c) { c.list = S.orders.filter(function (o) { return o.status === c.st; }); });
+    setHTML(document.getElementById('sums'), cols.map(function (c) { return '<span class="pill ' + c.tone + '">' + c.title + ': ' + c.list.length + '</span>'; }).join(''));
     setHTML(document.getElementById('cols'), cols.map(function (c) {
-      var list = S.orders.filter(function (o) { return o.status === c.st; });
-      return '<section class="k-col"><header style="border-bottom-color:' + c.color + '"><h2>' + c.title + '</h2><span class="count" style="background:' + c.color + ';color:#2B1D14">' + list.length + '</span></header><div class="list">' +
-        (list.length ? list.map(function (o) {
-          var items = (o.order_items || []).map(function (x) {
-            return '<li><span class="q">' + x.qty + '×</span>' + esc(x.name) + (x.note ? '<span style="font-size:13px;color:#B4472B">' + esc(x.note) + '</span>' : '') + '</li>';
-          }).join('');
-          return '<article class="ticket rise" data-ts="' + esc(o.created_at) + '" data-st="' + o.status + '"><div class="th' + (o.status === 'ready' ? ' ready' : '') + '"><b style="font-size:19px">طاولة ' + (S.tables[o.table_id] || '?') + ' <span style="font-size:13px;opacity:.8">#' + o.id + '</span></b>' +
-            '<b class="js-clock" style="font-size:18px;font-variant-numeric:tabular-nums"></b></div><ul>' + items + '</ul>' +
-            (o.note ? '<div class="note">' + esc(o.note) + '</div>' : '') +
-            '<div class="tf"><button class="btn block ' + c.cls + '" data-next="' + c.next + '" data-id="' + o.id + '"' + (c.cls === 'ghost' ? ' style="color:#2B1D14"' : '') + '>' + c.btn + '</button></div></article>';
-        }).join('') : '<div class="k-empty">ماكو طلبات</div>') + '</div></section>';
+      return '<section class="col ' + c.st + '"><div class="split"><h2>' + (c.st === 'new' ? ms('notifications_active', 26) : '') + c.title + '</h2><span class="pill ' + c.tone + '">' + c.list.length + '</span></div>' +
+        (c.list.length ? c.list.map(function (o) {
+          return '<article class="ticket card" data-ts="' + esc(o.created_at) + '" data-st="' + o.status + '"><div class="th split"><b>طاولة ' + (S.tables[o.table_id] || '?') + ' · #' + o.id + '</b><b class="js-clock"></b></div>' +
+            '<ul>' + (o.order_items || []).map(function (x) { return '<li>' + x.qty + ' × ' + esc(x.name) + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</li>'; }).join('') + '</ul>' +
+            (o.note ? '<p class="k-note">' + ms('priority_high') + '<span>ملاحظة: ' + esc(o.note) + '</span></p>' : '') +
+            '<button class="btn block big ' + c.cls + '" data-next="' + c.next + '" data-id="' + o.id + '">' + c.btn + '</button></article>';
+        }).join('') : '<p class="none">ماكو طلبات</p>') + '</section>';
     }).join(''));
     tick();
   }
@@ -65,9 +62,7 @@ darnaAuth('kitchen', function (ctx) {
       var s = secs(el.getAttribute('data-ts'));
       el.querySelector('.js-clock').textContent = clock(s);
       var late = el.getAttribute('data-st') !== 'ready' && s >= LATE;
-      var th = el.querySelector('.th');
-      th.classList.toggle('late', late);
-      el.querySelector('.js-clock').classList.toggle('blink', late);
+      el.classList.toggle('late', late);
     });
   }
   setInterval(tick, 1000);
